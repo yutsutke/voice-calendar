@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CAPACITOR_DEBUG</key>
+  <key>CAPACITOR_DEBUG</key>
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
@@ -58,6 +58,29 @@
 	<string>作成した予定をカレンダーに追加するために使います（既存の予定は読み取りません）。</string>
 	<key>NSCalendarsUsageDescription</key>
 	<string>作成した予定をカレンダーに追加するために使います。</string>
+	<!-- 🚨 UIScene の起動の作法（v99）。iOS 27 の SDK でビルドしたアプリは、これが無いと起動した瞬間に UIKit が落とす
+	     （兄弟アプリ tsubuyaki の v6 が実機で落ちた: UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption）。
+	     Capacitor 8.6.3 の雛形のまま（SceneDelegate.swift と AppDelegate の configurationForConnecting と組）。消さない。
+	     v64 の Quick Action（下の UIApplicationShortcutItems）も、この作法では SceneDelegate が受ける。 -->
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+    <false/>
+    <key>UISceneConfigurations</key>
+    <dict>
+      <key>UIWindowSceneSessionRoleApplication</key>
+      <array>
+        <dict>
+            <key>UISceneConfigurationName</key>
+            <string>Default Configuration</string>
+            <key>UISceneDelegateClassName</key>
+            <string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+            <key>UISceneStoryboardFile</key>
+            <string>Main</string>
+        </dict>
+      </array>
+    </dict>
+	</dict>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
@@ -82,7 +105,7 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 	<!-- v64: ホーム画面でアイコンを長押しした時のクイックアクション（実機FBの要求「アプリ長押しでリストが開くように」）。
-	     静的定義＝インストール時から出る・アプリ状態に依存しない。type 末尾 .list を AppDelegate が見て
+	     静的定義＝インストール時から出る・アプリ状態に依存しない。type 末尾 .list を SceneDelegate が見て（v99 で AppDelegate から移した）
 	     WebView の window.__vcQuickAction('list') を起こす（リスト＝保存した記録📝と予定📅の一覧）。 -->
 	<key>UIApplicationShortcutItems</key>
 	<array>

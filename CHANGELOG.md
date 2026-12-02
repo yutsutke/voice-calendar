@@ -1,5 +1,44 @@
 # voice-calendar — CHANGELOG（build log・最新が上）
 
+## v99 — iOS を UIScene の起動の作法に（Capacitor 8.6.3・iOS 27 の SDK で起動時に落ちる対策） (2026-12-02)
+
+**背景**
+- 兄弟アプリ tsubuyaki（ボイスタイムライン）は Capacitor 8.4.2 の雛形のまま最新の Xcode（iOS 27 の SDK）でビルドし、iOS 27.2.1 の実機で**起動した瞬間に落ちた**（UIKit の `___UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption_block_invoke`・EXC_BREAKPOINT・メインスレッド）。Apple が WWDC25 で予告していた「iOS 26 の次から、最新の SDK でビルドしたアプリは UIScene が必須」が効いた。tsubuyaki は v7（`e28c238`）で直り、実機で動いた。
+- このアプリも同じ雛形（8.4.2・UIScene 無し）で、codemagic.yaml は `xcode: latest`。今動いているのは前の Xcode（iOS 26 の SDK）でビルドしたものだから＝**次のビルドで同じく落ちる**。ビルドする前に直す。
+
+**設計判断**
+- **Capacitor を 8.6.3 に**（core / cli / ios / android を `^` 無しの完全一致に）。UIScene の雛形は 8.5 から。8 系のまま＝ローカルプラグインの Package.swift（capacitor-swift-pm `from: "8.0.0"`）とぶつからない。tsubuyaki v7 と同じ版。
+- **ios/ を作り直さず、雛形の差分だけを当てた**: 8.4.2 と 8.6.3 の iOS 雛形（`ios-spm-template.tar.gz`）を展開して比べると、違いは **UIScene の3点だけ**（SceneDelegate.swift・AppDelegate の `configurationForConnecting`・Info.plist の `UIApplicationSceneManifest`）。今の ios/ と 8.4.2 の雛形の違いも、pbxproj では版の数字と識別子だけ。→ 差分を当てた後の pbxproj は、**8.6.3 の雛形と「版の数字と識別子」以外は一致**（diff で確認）。SceneDelegate のファイル ID も雛形と同じものを使った。`npx cap add ios` で作り直すと、Info.plist の自分の項目と AppDelegate の Quick Action を載せ直す手間と取りこぼしの危険がある。8.6.3 に入っている公式の移行処理（`migrate-uiscene`）も、同じ3点を当てるだけだった。
+- 🔑 **Quick Action（v64・ホーム長押し → リスト）を SceneDelegate へ移した**: UIScene では AppDelegate の `launchOptions[.shortcutItem]`・`application(_:performActionFor:)`・`applicationDidBecomeActive` は**呼ばれない**（Apple の文書のとおり）。そのままだと「ビルドは通る・落ちもしない・ただ長押しが効かない」になる＝v16 と同じ形の沈黙。
+  - コールド起動: `scene(_:willConnectTo:options:)` の `connectionOptions.shortcutItem` で保留 → `sceneDidBecomeActive` で届ける
+  - 起動中: `windowScene(_:performActionFor:completionHandler:)`
+  - 届け先は SceneDelegate 自身の window の CAPBridgeViewController（UIScene では AppDelegate の window は nil）。届け方（`__vcQuickAction('list')` が true を返すまで 0.3s×15 で再試行）は v64 のまま。
+- URL・ユニバーサルリンクの受け口は雛形どおり SceneDelegate → `SceneDelegateProxy`（AppDelegate の `ApplicationDelegateProxy` へ渡す2つは雛形どおり外した。このアプリは URL で開く機能を使っていない＝挙動は変わらない）。
+- AppDelegate の冒頭に「UIScene ではアプリ単位の口は呼ばれない＝前面に戻った時の処理は sceneDidBecomeActive へ」と書いた（次に applicationDidBecomeActive へ足して黙って動かない、を防ぐ）。
+- 🆕 **`tests/ios.test.js`**（tsubuyaki と同じ考え＋このアプリの分）: UIScene の3点／SceneDelegate が Xcode のビルド（Sources の段）に入っている／Quick Action の3つの口が SceneDelegate にあり、AppDelegate に残っていない／Info.plist の自分の項目（Siri の別名・Quick Action・権限の説明5つ・輸出コンプライアンス・表示名）／plist が壊れていない／識別子が3か所で同じ／Capacitor の版が package.json の4つ・package-lock.json・CapApp-SPM で同じで、8 系の 8.5 以上／ローカルプラグインが全部 CapApp-SPM に入っている。
+- **codemagic.yaml に「テスト」の段**（npm install の直後・tsubuyaki と同じ）＝iOS の設定が壊れていたら、15分のビルドと実機を待たずにそこで止まる。
+
+**ハマったところ**
+- **わざと 20 通り壊したら、1つ素通りした**: pbxproj の Sources の段から SceneDelegate を外しても通った。`SceneDelegate.swift in Sources` という文字はビルド項目（PBXBuildFile）の行にもある＝文字の有無では「段に入っているか」を見ていなかった（tsubuyaki のテストにも同じ穴がある）。→ ファイル参照 ← ビルド項目 ← Sources の段・App グループ、のつながりを ID で辿る形にして 20/20。
+- テストを Codemagic の段にする前に、時刻帯に依存しないかを確かめた（UTC / ロサンゼルス / 東京 / キリバスで全通過）。
+
+**結果・観察**
+- **テスト 714/714**（ios.test 18 が新規）。**わざと 20 通り壊して 20/20 検知**（Info.plist や AppDelegate を v98 に戻す・Quick Action の口を1つずつ消す・JS の入口名を変える・版をずらす・plist を壊す・SPM のパスをバックスラッシュに・プラグインの前提を 9 系に など）。
+- 実ブラウザ: フッタが v99・script はすべて `?v=99`・`__vcQuickAction('list')` を受けて診断に 🔖・console 0。
+- `npx cap sync`（Linux＝パスはスラッシュのまま）で CapApp-SPM の capacitor-swift-pm が `exact: "8.6.3"` に。Android の生成物は変化なし。
+- Android: 雛形（`android-template.tar.gz`）は 8.4.2 と 8.6.3 で同一。@capacitor/android 本体の差分は、null の確認の追加・内部の経路を外から開けないようにする・難読化で注釈が消えないようにする、など＝このアプリの使い方に響く変更は見当たらない（JS 側の変更は removeListener / removeAllListeners の後始末で、このアプリは使っていない）。⚠ **この環境は Android SDK の配布元（dl.google.com）に繋がらず、APK はビルドしていない**。MainActivity はコメントの参照先（AppDelegate → SceneDelegate）だけ直した。
+- ⚠ **Swift は未コンパイル**（Mac なし）＝次の Codemagic ビルドが検証。
+
+**教訓**
+- **`xcode: latest` は、OS が上がった日に黙って前提を変える**（tsubuyaki v7 の教訓をそのまま）。今動いているビルドは、新しい SDK で動く証拠にならない。
+- **作法が変わる時は「呼ばれなくなる口」を数える**。UIScene は口を足すだけに見えて、AppDelegate の口を3つ黙らせる。足す側（SceneDelegate）だけ見ていると、v64 の長押しが「落ちない・ただ効かない」で消えていた。
+- **文字の有無で縛るテストは、わざと壊して初めて穴が見える**（Sources の件）。
+
+**残課題**
+- ゆう: Codemagic の `ios-testflight` を手動で Start new build → iOS 27 の実機で ①起動できる ②ホーム長押し → リストが開く（コールド起動と起動中の両方） ③Siri「ボイカレ開いて」で開いて録音が始まる。届いたらまずフッタが v99 であること。
+- ⚠ **1.4 がもう承認・公開されていたら、同じ 1.4 では TestFlight に上がらない**（公開済みの版には新しいビルドを足せない）→ その時は `MARKETING_VERSION` を 1.5 に上げてから。この環境からは App Store の状況を見られなかった（itunes.apple.com への通信が塞がれている）。
+- Android: Windows で APK を焼いて、実機で長押し → リスト・録音・保存を確かめる（Java は不変・@capacitor/android の版だけが変わった）。
+
 ## v98 — 長文の途中経過を本文欄に直接出す (2026-10-09)
 
 **背景（ゆう実機FB・スクショ付き）**

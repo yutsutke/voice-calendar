@@ -550,6 +550,14 @@
 > - 📌 **Android の版は据え置き**（`versionCode 17` / `versionName 1.3`＝Play に上がっている実物と一致）。次に AAB を焼く時に **18 / 1.4** へ揃える。
 > - 📌 **App Store 1.4 の提出素材（What's New・審査メモ）は未作成**＝ TestFlight で実機確認した後に [docs/appstore.md](docs/appstore.md) へ足す。**審査面は 1.3 から増えていない**（v93 は web の画面遷移だけ＝新しい通信も権限も無い）。
 >
+> **🚑 v99（2026-12-02）＝iOS を UIScene の起動の作法に（次の Codemagic ビルドの前に必須）**: 兄弟アプリ tsubuyaki が最新の Xcode（iOS 27 の SDK）でビルドして**起動した瞬間に落ちた**（UIScene の作法が無い）。このアプリも同じ雛形＋`xcode: latest`＝次のビルドで同じく落ちる → 先に直した。
+> - Capacitor を **8.6.3** に（core / cli / ios / android を完全一致）。iOS は雛形の差分（SceneDelegate.swift・AppDelegate の `configurationForConnecting`・Info.plist の `UIApplicationSceneManifest`）だけを当てた＝作り直していない＝Info.plist の自分の項目はそのまま。
+> - 🔑 **v64 の Quick Action を SceneDelegate へ移した**（UIScene では AppDelegate の3つの口が呼ばれない）。
+> - 🆕 `tests/ios.test.js`（わざと20通り壊して 20/20 検知）＋ codemagic.yaml に「テスト」の段。**テスト 714/714**・BUILD=v99。Swift は未コンパイル＝次の Codemagic ビルドが検証。
+> - **▶▶ ゆうの手番＝ Codemagic の `ios-testflight` を手動で Start new build** → iOS 27 の実機で ①起動できる ②ホーム長押し → リスト（コールド起動・起動中の両方） ③Siri「ボイカレ開いて」→ 録音が始まる。届いたらまずフッタが **v99**。
+> - ⚠ **1.4 がもう承認・公開されていたら、同じ 1.4 では TestFlight に上がらない** → `MARKETING_VERSION` を 1.5 に上げてから（この環境からは App Store の状況を見られなかった）。
+> - Android: Windows で APK を焼いて長押し → リスト・録音・保存を確かめる（Java は不変・@capacitor/android の版だけ変わった・この環境は Android SDK を取れず未ビルド）。
+>
 > **📮 App Store 1.4 提出準備（2026-10-09）＝v93-v98 を載せる**: 素材は [docs/appstore.md](docs/appstore.md) の **What's New・v1.4 ／ §8-e 審査メモ ／ §11-6 手順**。privacy.html の AI 機能一覧を実物に合わせた（要約・自動要約・逐次）。✅ **2026-10-09 09:46 頃 ゆうが審査へ提出済み**（絵文字で1回弾かれ、抜いて通過）。**▶▶ 次: 承認されたら iTunes lookup で version 1.4 を裏取り → 審査用テストキーを失効**。
 >
 > **🔧 v98（2026-10-09・ゆう実機FB「長文録音中、録音している文字が小さくて見えにくい」）＝途中経過を本文欄に直接出す**:
@@ -694,6 +702,7 @@
       ・署名鍵は新規生成（リポ外 `Documents/voice-calendar-signing/cert_key`）→ Codemagic Secure env `CERTIFICATE_PRIVATE_KEY`（group `signing`）
       ・App ID + ASC App 作成済み（io.github.yutsutke.voicecalendar / SKU voice-calendar）・内部テスター（自分）登録済み
 - [x] 輸出コンプライアンスを Info.plist で恒久回答（`ITSAppUsesNonExemptEncryption=false`・v12）＝毎ビルドの質問が消える
+- [ ] **UIScene 対応（v99・Capacitor 8.6.3）を実機で確かめる**: iOS 27 の実機で ①起動できる ②ホーム長押し → リスト（コールド起動・起動中） ③Siri「ボイカレ開いて」→ 録音（Codemagic の次のビルド）
 - [x] **実機で v0 の一本道を検証 → ✅ 完走（実機FB第16回・2026-07-17）**:
       ② ~~話し終わって1.8秒で自動確定~~ → **v16 で成立**（自動停止で声→フォーム）
       ③ ~~保存 → 本物のカレンダーアプリに入るか~~ → **v23 実機で成立**「iOS ネイティブカレンダーに書き込みできました」＝**EventKit 実走・v0 一本道の完成**

@@ -21,6 +21,11 @@
 #     ★ cap sync ios は CapApp-SPM/Package.swift も再生成する＝Windows で書かれた
 #       ローカルプラグインのパス（バックスラッシュ）はここで正しい形に直る。
 #   - 署名は CODE_SIGN_STYLE=Automatic ＋ `xcode-project use-profiles`。
+#   - Capacitor 8.6.3（v99 で 8.4.2 から上げた＝UIScene 対応の雛形は 8.5 から）。ローカルプラグインの Package.swift が
+#     capacitor-swift-pm 8 系（from: "8.0.0"）前提＝9 にすると SPM の解決がぶつかる。上げる時はプラグインごと。
+#   - 🚨 xcode: latest（iOS 27 の SDK）は UIScene の作法を強制する＝ Info.plist の UIApplicationSceneManifest・
+#     SceneDelegate.swift・AppDelegate の configurationForConnecting のどれかが欠けると、起動した瞬間に落ちる
+#     （兄弟アプリ tsubuyaki の v6 が実機で落ちた）。tests/ios.test.js が縛り、下の「テスト」の段でビルド前に止める。
 # ────────────────────────────────────────────────────────────────────────────
 
 workflows:
@@ -41,6 +46,11 @@ workflows:
     scripts:
       - name: npm 依存をインストール
         script: npm install
+
+      # v99: iOS の設定（UIScene・Quick Action・Info.plist の自分の項目・Capacitor の版）が壊れていたら、
+      #      15分のビルドと実機を待たずにここで止める（tests/ios.test.js）。
+      - name: テスト（落ちたらビルドしない）
+        script: npm test
 
       - name: web を www/ へ同期し Capacitor iOS を sync
         script: |

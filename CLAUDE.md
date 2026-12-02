@@ -43,7 +43,8 @@ www/                     # 生成物（gitignore）。手で編集しない
 local-plugins/           # ローカル Capacitor プラグイン（iOS=SPM / Android=gradle・v65）。命名規約: npm名 kebab → PascalCase 一致必須
   calendar-events/       #   カレンダー保存: iOS=EventKit（17+ 書込専用・OS 既定へ） / Android=CalendarContract 直書き（主カレンダーへ・READ+WRITE 権限＝write-only が無い OS の正直な形）
   speech-recognition/    #   転写: iOS=SFSpeechRecognizer / Android=SpeechRecognizer（同じ jsName・同じイベント契約・無音1.8s確定/6s打ち切り・v15/v16 の保険も両 OS 同構造）
-ios/                     # cap add ios の生成物をコミット（spike と同流儀）。Info.plist に権限4つ
+ios/                     # cap add ios の生成物をコミット（spike と同流儀）。Info.plist に権限・Siri の別名・Quick Action
+                         #   v99: UIScene（SceneDelegate.swift が画面と Quick Action を持つ・AppDelegate は雛形のまま）
 android/                 # cap add android の生成物をコミット（v65）。🔑 iOS と違い Windows ローカルでビルド完結（Codemagic 不要）:
                          #   $env:JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"; ./android/gradlew.bat -p android assembleDebug
                          #   APK: android/app/build/outputs/apk/debug/app-debug.apk。web 変更後は sync:web → npx cap copy android
@@ -58,6 +59,7 @@ tests/batch.test.js      # まとめて入力（v39: 契約と FIELDS の鏡合�
 tests/geomap.test.js     # 地図の計算（v81: この環境は絵を描かない＝ズレは目でなくテストで見る。既知の値・全点が入る・世界の外を要求しない）
 tests/rewrite.test.js    # 長文の整え（v80: 指示文は仕様＝文言をテストで固定・前置きの剥がし・伸縮の門は境目ちょうどを通す）
 tests/ai.test.js         # BYOK（v40: リクエスト形の契約・切れた応答の検出・キー漏れ無し・openai 復活禁止）
+tests/ios.test.js        # iOS の設定（v99: UIScene の3点・Quick Action は SceneDelegate・Info.plist の自分の項目・識別子・Capacitor の版）。Codemagic のビルド前の段でも走る
 tests/version.test.js    # BUILD と script の ?v= の一致を強制（v10 の罠の再発防止）。`npm test` で全部走る
 .claude/launch.json      # dev サーバ (port 5275。5273=spike / 5274=madeleine / 8123=terrain-game と衝突回避)
 ```
@@ -65,6 +67,10 @@ tests/version.test.js    # BUILD と script の ?v= の一致を強制（v10 の
 - バンドラ無し運用（あの日と同流儀）。各層は `<script>` 直読み・`window.VC*` 名前空間・Node からも require 可。
 - **native の検証は Codemagic**（Windows に Xcode なし＝Swift はローカルでコンパイルできない）。⚠️ **Windows で `npx cap sync ios` を実行すると CapApp-SPM/Package.swift のプラグインパスがバックスラッシュになる**（Swift として不正）→ CI の macOS 再 sync で直るが、コミット前に気づいたらスラッシュへ手修正。
 - **iOS ビルド運用（v12 で確立）**: Codemagic の `ios-testflight` ワークフローを**手動で Start new build**（`triggering:` 無し＝あの日と同流儀。push では走らない）。署名鍵はリポ外 `Documents/voice-calendar-signing/cert_key`（Codemagic の Secure env `CERTIFICATE_PRIVATE_KEY`・group `signing` に登録済み）。ASC キー `MadeleineASC`・Team `25TM5C27YT`・bundle id `io.github.yutsutke.voicecalendar`。輸出コンプライアンスは Info.plist の `ITSAppUsesNonExemptEncryption=false` で回答済み（毎ビルドのダイアログは出ない）。
+- 🚨 **iOS 27 の SDK（`xcode: latest`）は UIScene の起動の作法を強制する（v99）**: Info.plist の `UIApplicationSceneManifest`・`SceneDelegate.swift`・AppDelegate の `configurationForConnecting` のどれかが欠けると**起動した瞬間に落ちる**（兄弟アプリ tsubuyaki が実機で落ちた）。3点とも Capacitor 8.6.3 の雛形のまま。
+  - 🔒 **Capacitor は 8.6.3 に固定**（core / cli / ios / android を `^` 無しの完全一致）。UIScene の雛形は 8.5 から。ローカルプラグインの Package.swift が capacitor-swift-pm 8 系前提＝9 に上げるならプラグインごと。
+  - **UIScene では AppDelegate のアプリ単位の口（`applicationDidBecomeActive`・`launchOptions[.shortcutItem]`・`performActionFor`・`open url`）は呼ばれない**＝ここに書くと黙って動かない。前面・Quick Action・URL は **SceneDelegate**（`sceneDidBecomeActive`・`connectionOptions.shortcutItem`・`windowScene(_:performActionFor:)`・`openURLContexts`）。window も SceneDelegate が持つ。
+  - `npx cap add ios` で作り直したら、Info.plist の自分の項目（Siri の別名・Quick Action・権限の説明・輸出コンプライアンス）と SceneDelegate の Quick Action を載せ直す。`tests/ios.test.js` が両方を縛る（codemagic.yaml の「テスト」の段で、ビルドの前に止まる）。
 - **BUILD は native 専用の変更でも上げる**: web が 1 バイトも変わらなくても、**フッタの BUILD が「実機に届いた TestFlight ビルドの識別子」**として機能するため（版表示に嘘をつかせない＝v10 の教訓）。
 - **web 実機確認 = GitHub Pages**: https://yutsutke.github.io/voice-calendar/ （main の root を配信）。push が実機確認の前提＝ワークフローの一部（あの日と同じ）。iPhone Safari の webkitSpeechRecognition で実発話を試す（PC にマイクが無いため実発話検証は iPhone が主戦場）。
 - **パーサの決め打ちルールを変えるときは tests/parser.test.js を必ず同時に更新**（テストがルールの仕様書）。
