@@ -1042,23 +1042,23 @@ document.addEventListener('DOMContentLoaded', function () { window.__vcRenderDia
      理由: この版文字列は index.html にしかないが、ロジックは別ファイル＝別キャッシュ。
      付けないと「フッタは新しいのにパーサは古い」という嘘の状態が成立する（v9 で実際に踏んだ）。
      index.html が更新されれば src の URL も変わる → JS も必ず新しく取り直される。 -->
-<script src="engine/settings.js?v=98"></script>
-<script src="engine/schema.js?v=98"></script>
-<script src="engine/parser.js?v=98"></script>
-<script src="engine/dictionary.js?v=98"></script>
-<script src="engine/contract.js?v=98"></script>
-<script src="engine/batch.js?v=98"></script>
-<script src="engine/ai.js?v=98"></script>
-<script src="engine/rewrite.js?v=98"></script>
-<script src="input/transcriber.js?v=98"></script>
-<script src="adapters/calendar.js?v=98"></script>
-<script src="adapters/records.js?v=98"></script>
-<script src="adapters/location.js?v=98"></script>
-<script src="engine/geomap.js?v=98"></script>
-<script src="engine/period.js?v=98"></script>
+<script src="engine/settings.js?v=99"></script>
+<script src="engine/schema.js?v=99"></script>
+<script src="engine/parser.js?v=99"></script>
+<script src="engine/dictionary.js?v=99"></script>
+<script src="engine/contract.js?v=99"></script>
+<script src="engine/batch.js?v=99"></script>
+<script src="engine/ai.js?v=99"></script>
+<script src="engine/rewrite.js?v=99"></script>
+<script src="input/transcriber.js?v=99"></script>
+<script src="adapters/calendar.js?v=99"></script>
+<script src="adapters/records.js?v=99"></script>
+<script src="adapters/location.js?v=99"></script>
+<script src="engine/geomap.js?v=99"></script>
+<script src="engine/period.js?v=99"></script>
 <script>
 'use strict';
-const BUILD = 'v98：長文の途中経過を本文欄に直接出す · 2026-10-09';
+const BUILD = 'v99：iOS を UIScene の起動の作法に（Capacitor 8.6.3・iOS 27 の SDK で起動時に落ちる対策） · 2026-12-02';
 console.log('BUILD:', BUILD);
 document.getElementById('build').textContent = BUILD;
 
@@ -2078,13 +2078,13 @@ function openRecordsPanel(){
   if (mk) sc.scrollTop = Math.max(0, mk.offsetTop - sc.clientHeight / 2);  // 「今」の線へ
   box.scrollIntoView({ block: 'start' });                     // パネル自体を画面上部へ
 }
-// v64: ホーム画面の長押し（iOS Home Screen Quick Action）の唯一の入口。native（AppDelegate）が
+// v64: ホーム画面の長押し（iOS Home Screen Quick Action）の唯一の入口。native（v99 から SceneDelegate・Android は MainActivity）が
 // WebView に window.__vcQuickAction('list') を届ける（cold/warm 両対応・届くまでリトライ）。
 // web では誰も呼ばない＝無害（機能追加のみ・既定の体験は不変）。補助機能は本体を殺さない（v13）＝try/catch し痕跡は診断へ（v15）。
 // 🔴 v79（実機FB第44回「新規で開こうとするとリストではなく録音ボタンになる」）＝**リストは開いていた**。
 //    上に v78 の専用画面（画面いっぱいの不透明な層）が被さっていただけ。順番は構造的に決まっている:
 //      ① index.html が最後まで走る → その中の**起動＝即録音**（v24）が発火 → 録音開始 → 層が出る
-//      ② native はこの関数が生えてから届ける（AppDelegate / MainActivity のリトライ）＝**必ず①の後**
+//      ② native はこの関数が生えてから届ける（SceneDelegate / MainActivity のリトライ）＝**必ず①の後**
 //    中断からの復帰で開けたのは、フォームに書きかけがあると自動録音が止まる（v24 の「書きかけを守る」）ため。
 //    → **リストを見に来た人は話しに来ていない**＝意図が明示されている（推測が要らない）ので録音を引っ込める。
 //    条件は「まだ一言も拾っていない」だけ＝既にある状態から導く（**誰が始めたかのフラグは持たない**＝二重管理を作らない・v3）。

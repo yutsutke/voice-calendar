@@ -9,7 +9,7 @@ import com.getcapacitor.BridgeActivity;
 
 /**
  * v64 の Android 版: ホーム画面の長押し（App Shortcut）で「リスト」を開く。
- * iOS の AppDelegate.deliverPendingShortcut と同じ設計:
+ * iOS の SceneDelegate.deliverPendingShortcut と同じ設計（v99 で AppDelegate から移った）:
  * - 起動直後は WebView が index.html を実行し終えておらず window.__vcQuickAction が未定義
  *   → 定義されて受理（true）を返すまで 0.3s×最大15回リトライして届ける（cold/warm 両対応）。
  * - 未知の action は黙って捨てる（害がない・将来 action を増やす時ここに足す）。
@@ -40,7 +40,7 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         // cold start 分はここで配信を開始（WebView が整うまではリトライが待つ）。
-        // pendingShortcut が null なら即 return＝通常起動は無害（iOS の applicationDidBecomeActive と同じ）。
+        // pendingShortcut が null なら即 return＝通常起動は無害（iOS の sceneDidBecomeActive と同じ）。
         deliverPendingShortcut(0);
     }
 
