@@ -550,6 +550,10 @@
 > - 📌 **Android の版は据え置き**（`versionCode 17` / `versionName 1.3`＝Play に上がっている実物と一致）。次に AAB を焼く時に **18 / 1.4** へ揃える。
 > - 📌 **App Store 1.4 の提出素材（What's New・審査メモ）は未作成**＝ TestFlight で実機確認した後に [docs/appstore.md](docs/appstore.md) へ足す。**審査面は 1.3 から増えていない**（v93 は web の画面遷移だけ＝新しい通信も権限も無い）。
 >
+> **🚨 次に Codemagic でビルドする前に（2026-12-02）＝ UIScene 対応が要る**: `codemagic.yaml` は `xcode: latest`＝**iOS 27 の SDK は UIScene の作法を強制し、無いアプリは起動した瞬間に落ちる**。兄弟アプリ（tsubuyaki）の初回 TestFlight が iOS 27.2.1 で実際に落ちた（UIKit の `UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption`）。今の公開版が動いているのは前の SDK でビルドしたから。
+> - 直し方（tsubuyaki の v7・コミット `e28c238`）: Capacitor を **8.6.3** に上げる（8.5 から UIScene 対応・8 系なのでプラグインとぶつからない）→ 雛形の `SceneDelegate.swift`・AppDelegate の `configurationForConnecting`・Info.plist の `UIApplicationSceneManifest` を入れる。
+> - ⚠ ボイスカレンダー固有: **v64 のホーム長押し → リスト**は AppDelegate の `launchOptions[.shortcutItem]`／`performActionFor`／`applicationDidBecomeActive` で動いている＝ UIScene では呼ばれなくなる。SceneDelegate の `connectionOptions.shortcutItem`／`windowScene(_:performActionFor:)`／`sceneDidBecomeActive` へ移す。Info.plist の既存の項目（Siri の別名・ショートカット・権限の説明・輸出コンプライアンス）は消さない。`@capacitor/android` も同じ版に揃える。
+>
 > **🧭 次のアプリ「ボイスタイムライン」（略: ボイライン・旧仮称「あの時、あの場所で、つぶやいた」・2026-12-01・ゆう依頼）＝新しいリポジトリ [yutsutke/tsubuyaki](https://github.com/yutsutke/tsubuyaki) へ（設計の正は向こうの SPEC.md）**: 話した時刻・場所（地名つき）・本文が時間順に並ぶだけが基本／開いたら即録音／端末が正本・クラウドの写し（Supabase）＋専用 MCP（読む＋印だけ）で AI と24時間エージェントが読む。**ゆうの決定**＝公開前提・地名を付ける・新しいリポジトリ・**ボイスカレンダーは残す**・費用はまず運営側が持つ・名前は「ボイスタイムライン」。向こうの v1 ＝ engine 9本・転写層・adapters 2本・プラグイン3本・テスト11本をここの `bec159f` からそのままコピー（全部通る）＋新しく `engine/journal.js`。⚠ **engine を2つのアプリでコピーで持つ＝ここの engine やプラグインを直したら、向こうにも同じ直しを当てる**（一覧は向こうの ORIGIN.md）。このリポジトリのコードは変えていない。
 >
 > **📮 App Store 1.4 提出準備（2026-10-09）＝v93-v98 を載せる**: 素材は [docs/appstore.md](docs/appstore.md) の **What's New・v1.4 ／ §8-e 審査メモ ／ §11-6 手順**。privacy.html の AI 機能一覧を実物に合わせた（要約・自動要約・逐次）。✅ **2026-10-09 09:46 頃 ゆうが審査へ提出済み**（絵文字で1回弾かれ、抜いて通過）。**▶▶ 次: 承認されたら iTunes lookup で version 1.4 を裏取り → 審査用テストキーを失効**。
