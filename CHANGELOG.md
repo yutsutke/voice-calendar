@@ -1,5 +1,18 @@
 # voice-calendar — CHANGELOG（build log・最新が上）
 
+## （版なし）— engine/rewrite.js に英語の指示文（ボイスタイムライン v54 の写し） (2026-12-15)
+
+**背景**
+- 兄弟アプリ「ボイスタイムライン」（`yutsutke/tsubuyaki`）が英語の画面を作った（SPEC §17-4）。rewrite.js はこちらからのコピー＝直しは両方に当てる約束。
+
+**設計判断**
+- `buildPrompt(mode, ctx, ui)`・`check(before, after, mode, ui)` の最後の引数 `ui` に 'en' を渡した時だけ英語（指示文は「同じ言語で返す・訳さない」）。このアプリは `ui` を渡さない＝**指示文も理由の文も今までと1文字も同じ**（rewrite.test が縛る）。
+- `clean()` に英語の前置き（「Here is the corrected text:」）を剥がす1行を足した。日本語の本文には当たらない。
+- 画面（index.html）は変えていない＝ BUILD は上げていない。
+
+**結果・観察**
+- `npm test` 全部通る（rewrite.test に英語の 3 項目）。ファイルはボイスタイムラインと同じ blob。
+
 ## v98 — 長文の途中経過を本文欄に直接出す (2026-10-09)
 
 **背景（ゆう実機FB・スクショ付き）**

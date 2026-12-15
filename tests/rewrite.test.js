@@ -216,5 +216,38 @@ t('correct の受け入れ幅＝境目ちょうどを通す（0.5 / 1.6）', () 
   ok(R.check(before, 'い'.repeat(160), 'correct').ok, '上限ちょうど(1.6)を落としている');
   ok(!R.check(before, 'い'.repeat(161), 'correct').ok, '1.6超を通している');
 });
+// ===== 英語（ボイスタイムライン v54・SPEC §17-4）: ui を渡さなければ今までと同じ・英語の指示文も同じ縛り =====
+t('英語の指示文: 3つの操作とも「訳さない・同じ言語で返す」・創作しない・直してよい4つ・前置きなし（日本語は変わらない）', () => {
+  const JA = /[\u3040-\u30ff\u4e00-\u9fff]/;
+  for (const m of ['tidy', 'summarize', 'correct']) {
+    const p = R.buildPrompt(m, m === 'correct' ? 'prev' : undefined, 'en');
+    ok(!JA.test(p), `${m}: 英語の指示文に日本語`);
+    ok(/Never translate/.test(p) && /same language/.test(p), `${m}: 訳さないが無い`);
+    ok(/No preamble/.test(p), `${m}: 前置きを禁じていない`);
+    ok(/Don’t change facts/.test(p), `${m}: 事実を変えない、が無い`);
+    eq(R.buildPrompt(m, 'prev'), R.buildPrompt(m, 'prev', undefined), `${m}: ui なしが変わった`);
+    ok(JA.test(R.buildPrompt(m)), `${m}: 日本語の指示文が英語になった`);
+  }
+  const tidy = R.buildPrompt('tidy', undefined, 'en');
+  eq(tidy.split('\n').filter((l) => /^[1-4]\. /.test(l)).length, 4, '英語の「直してよいこと」が4つでない');
+  ok(/Don’t summarize/.test(tidy) && /Don’t reorder/.test(tidy), '英語の整えるが創作を禁じていない');
+  ok(R.buildPrompt('correct', 'X', 'en').includes('X') && !R.buildPrompt('correct', '', 'en').includes('[Previous text'), '英語の correct の文脈');
+});
+t('英語の理由: 幅は同じ・文だけ英語（ui なしは日本語のまま）', () => {
+  const b = 'a'.repeat(100);
+  eq(R.check(b, 'b'.repeat(40), 'tidy', 'en').problem, 'It got too short (100 → 40 characters), so it may have been summarized. Not applied');
+  ok(/字/.test(R.check(b, 'b'.repeat(40), 'tidy').problem), '日本語の理由が変わった');
+  eq(R.check(b, 'b'.repeat(95), 'summarize', 'en').problem, 'The summary got longer (100 → 95 characters), so something may have been added. Not applied');
+  eq(R.check(b, '', 'tidy', 'en').problem, 'The AI returned empty text');
+  eq(R.check(b, b, 'tidy', 'en').problem, 'Nothing needed fixing');
+  eq(R.check(b, b, 'tidy').problem, '直すところはありませんでした');
+  ok(R.check(b, 'b'.repeat(100), 'tidy', 'en').ok, '英語で幅が変わった');
+});
+t('英語の前置き「Here is …:」を剥がす・本文の「:」の行は剥がさない', () => {
+  eq(R.clean('Here is the corrected text:\nI went to the store.'), 'I went to the store.');
+  eq(R.clean('Sure, here’s the summary:\n- milk'), '- milk');
+  eq(R.clean('Shopping list:\n- milk'), 'Shopping list:\n- milk', '本文の見出しを剥がした');
+  eq(R.clean('Here we go to the park:'), 'Here we go to the park:', '1行だけの本文を剥がした');
+});
 console.log(`\nrewrite.test: ${pass} passed, ${failures.length} failed`);
 if (failures.length) { console.log('\n' + failures.join('\n\n')); process.exit(1); }
