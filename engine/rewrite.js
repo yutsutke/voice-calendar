@@ -15,6 +15,11 @@
 // 🔑 **AI の出力を信用しない**（v39 の検証ゲートと同じ姿勢）。ただし相手が散文なので、
 //    機械が確かめられるのは「**壊れ方**」だけ＝空・前置き付き・極端な伸縮。**中身の正しさは人が見る**。
 //    だから宿主側は必ず ①黙って書き換えない（来歴に痕跡） ②1タップで戻せる ③自動保存しない、を守る。
+//
+// 🆕 英語（ボイスタイムライン v54・SPEC §17-4）: 指示文と理由の文に英語を足した（MODES[m].en・CHECK_EN）。
+//    buildPrompt / check の最後の引数 ui に 'en' を渡した時だけ英語＝渡さなければ今までと1文字も同じ。
+//    英語の指示文は「本文の言語のまま返す・訳さない」（英語の画面の人は、英語に限らず端末の言語で話す）。
+//    言葉の表（TBI18n）には頼らない＝このファイルだけで閉じる（ボイスカレンダーにそのまま写せる）。
 (function (global) {
   'use strict';
 
@@ -79,6 +84,30 @@
         '直した本文だけを返す。前置き・説明・引用記号（```）を付けない。',
         '直すところが無ければ、受け取った本文をそのまま返す。',
       ].join('\n'),
+      en: {
+        tooShort: (b, t) => `It got too short (${b} → ${t} characters), so it may have been summarized. Not applied`,
+        tooLong: (b, t) => `It got too long (${b} → ${t} characters), so something may have been added. Not applied`,
+        prompt: () => [
+          'You are a proofreader who turns speech-recognition output into readable text.',
+          'The text can be in any language. Reply in the same language as the text. Never translate it.',
+          '',
+          '[Must]',
+          '- Don’t add or remove content. Don’t summarize. Don’t add headings or comments.',
+          '- Don’t change facts (names of people and places, numbers, dates, times, amounts). If you’re not sure, leave it as it is.',
+          '- Don’t change the style. Keep spoken language spoken. Don’t make it formal.',
+          '- Don’t reorder the sentences.',
+          '',
+          '[You may fix only these]',
+          '1. Speech-recognition errors (words that sound alike), only where the context makes it clear',
+          '2. Punctuation: add periods and commas to separate sentences. Add line breaks if it’s long',
+          '3. Remove fillers (um, uh, er, like, you know)',
+          '4. Where something is said again, keep the later wording and remove the repetition',
+          '',
+          '[Output]',
+          'Return only the corrected text. No preamble, explanation, or code fences (```).',
+          'If nothing needs fixing, return the text exactly as received.',
+        ].join('\n'),
+      },
     },
     // 要約: **短くなるのが正しい**＝「短すぎる」で落とす下限はごく低く、逆に**伸びたら異常**。
     // 🚨 要約は本来「減らす」操作＝SPEC §7「創作しない」といちばん緊張する。だから
@@ -106,6 +135,27 @@
         '【出力】',
         '要約した本文だけを返す。前置き・説明・引用記号（```）を付けない。',
       ].join('\n'),
+      en: {
+        tooShort: (b, t) => `It got too short (${b} → ${t} characters), so key points may be missing. Not applied`,
+        tooLong: (b, t) => `The summary got longer (${b} → ${t} characters), so something may have been added. Not applied`,
+        prompt: () => [
+          'You are an editor who summarizes spoken notes.',
+          'The text can be in any language. Write the summary in the same language as the text. Never translate it.',
+          '',
+          '[Must]',
+          '- Don’t add anything that isn’t written. Don’t fill in gaps by guessing.',
+          '- Don’t change facts (names of people and places, numbers, dates, times, amounts).',
+          '- Don’t write conclusions, judgments, advice, or opinions that aren’t in the original.',
+          '- Reuse the original wording as much as possible (don’t shorten it by paraphrasing).',
+          '',
+          '[Do]',
+          '- Keep only the key points and make it shorter. If there are several items, you may use a bulleted list.',
+          '- If it contains plans or appointments (date, time, place, people), always keep them.',
+          '',
+          '[Output]',
+          'Return only the summary. No preamble, explanation, or code fences (```).',
+        ].join('\n'),
+      },
     },
     // 🆕 v96 逐次モードの「訂正」: 話している最中の**断片**を、直前の文脈を手がかりに直す。
     // tidy との違いは相手が**文の途中で切れた断片**であること＝①完成した文に整えようとしない
@@ -138,12 +188,43 @@
         '直した断片だけを返す。前置き・説明・引用記号（```）を付けない。',
         '直すところが無ければ、受け取った断片をそのまま返す。',
       ].join('\n'),
+      en: {
+        tooShort: (b, t) => `It got too short (${b} → ${t} characters), so something may have been cut. Not applied`,
+        tooLong: (b, t) => `It got too long (${b} → ${t} characters), so something may have been added. Not applied`,
+        prompt: (ctx) => [
+          'You are a proofreader who fixes speech-recognition output. A fragment of what is being said right now arrives.',
+          'The text can be in any language. Reply in the same language as the fragment. Never translate it.',
+          '',
+          ...(ctx ? ['[Previous text (a clue; don’t include it in the output)]', String(ctx), ''] : []),
+          '[Must]',
+          '- Fix and return only the fragment you received. Don’t include the previous text in the output.',
+          '- Return a fragment as a fragment. Don’t complete the sentence or add a guessed continuation.',
+          '- Don’t add or remove content. Don’t summarize.',
+          '- Don’t change facts (names of people and places, numbers, dates, times, amounts). If you’re not sure, leave it as it is.',
+          '',
+          '[You may fix only these]',
+          '1. Speech-recognition errors (words that sound alike), only where the previous text and the fragment make it clear',
+          '2. Punctuation: add periods and commas (you may end with a period if the fragment ends a sentence)',
+          '3. Remove fillers (um, uh, er, like, you know)',
+          '4. Where something is said again, keep the later wording and remove the repetition',
+          '',
+          '[Output]',
+          'Return only the corrected fragment. No preamble, explanation, or code fences (```).',
+          'If nothing needs fixing, return the fragment exactly as received.',
+        ].join('\n'),
+      },
     },
   };
+  // 理由の文の英語（check の ui='en'）。比の理由は MODES[m].en
+  const CHECK_EN = { empty: 'The AI returned empty text', noBefore: 'There’s no original text', same: 'Nothing needed fixing' };
 
   // v80 の呼び出し（引数なし）は「整える」のまま動く＝既存の体験を変えない。
   const modeOf = (m) => MODES[m] || MODES.tidy;
-  function buildPrompt(mode, ctx) { return modeOf(mode).prompt(ctx); } // ctx は correct だけが読む（他は無視）
+  // ctx は correct だけが読む（他は無視）。ui（v54・ボイスタイムライン）: 'en' なら英語の指示文
+  function buildPrompt(mode, ctx, ui) {
+    const m = modeOf(mode);
+    return (ui === 'en' && m.en ? m.en : m).prompt(ctx);
+  }
 
   // 後方互換（v80 が公開していた数字。中身は tidy の幅そのもの＝二重に持たない）
   const MIN_RATIO = MODES.tidy.min;
@@ -161,6 +242,9 @@
     const lines = t.split('\n');
     if (lines.length > 1 && /^.{0,30}(です|ます|した)[:：]$/.test(lines[0].trim())) {
       t = lines.slice(1).join('\n').trim();
+    } else if (lines.length > 1 && /^(?:sure[,.!]?\s*)?here(?:'s|’s| is| are)\b.{0,50}:$/i.test(lines[0].trim())) {
+      // 英語の前置き（v54）「Here is the corrected text:」。「Here」で始まり「:」で終わる短い1行だけ
+      t = lines.slice(1).join('\n').trim();
     }
     return t;
   }
@@ -168,16 +252,19 @@
   // before → after が受け入れられるか。落とす時は**必ず理由を返す**（v16）。
   // 返り値: { ok, text, problem }（problem は ok=false の時だけ・そのまま画面に出せる日本語）
   // v84: mode で受け入れ幅と文言が変わる（既定は tidy＝v80 の挙動そのまま）。
-  function check(before, after, mode) {
+  // ui（v54・ボイスタイムライン）: 'en' なら理由の文を英語で（幅の数字は同じ）
+  function check(before, after, mode, ui) {
     const m = modeOf(mode);
+    const en = ui === 'en';
+    const w = en && m.en ? m.en : m;
     const b = String(before == null ? '' : before).trim();
     const t = clean(after);
-    if (!t) return { ok: false, text: '', problem: 'AI が空の文章を返しました' };
-    if (!b) return { ok: false, text: '', problem: '元の文章がありません' };
-    if (t === b) return { ok: false, text: t, problem: '直すところはありませんでした', same: true };
+    if (!t) return { ok: false, text: '', problem: en ? CHECK_EN.empty : 'AI が空の文章を返しました' };
+    if (!b) return { ok: false, text: '', problem: en ? CHECK_EN.noBefore : '元の文章がありません' };
+    if (t === b) return { ok: false, text: t, problem: en ? CHECK_EN.same : '直すところはありませんでした', same: true };
     const ratio = t.length / b.length;
-    if (ratio < m.min) return { ok: false, text: t, problem: m.tooShort(b.length, t.length) };
-    if (ratio > m.max) return { ok: false, text: t, problem: m.tooLong(b.length, t.length) };
+    if (ratio < m.min) return { ok: false, text: t, problem: w.tooShort(b.length, t.length) };
+    if (ratio > m.max) return { ok: false, text: t, problem: w.tooLong(b.length, t.length) };
     return { ok: true, text: t };
   }
 
